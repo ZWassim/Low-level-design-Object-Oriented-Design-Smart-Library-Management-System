@@ -1,0 +1,581 @@
+// 1. User Management Subsystem
+
+// Abstract User Class
+import java.util.ArrayList;
+import java.util.List;
+
+public abstract class User {
+    protected String id;
+    protected String name;
+    protected String email;
+    protected List<Book> borrowedBooks;
+    protected List<String> notifications;
+    
+    public User(String id, String name, String email) {
+        this.id = id;
+        this.name = name;
+        this.email = email;
+        this.borrowedBooks = new ArrayList<>();
+        this.notifications = new ArrayList<>();
+    }
+    
+    public abstract int getMaxBooksAllowed();
+    public abstract int getBorrowDurationDays();
+    
+    public String getId() { return id; }
+    public String getName() { return name; }
+    public String getEmail() { return email; }
+    public List<Book> getBorrowedBooks() { return borrowedBooks; }
+    
+    public void borrowBook(Book book) {
+        if (borrowedBooks.size() < getMaxBooksAllowed()) {
+            borrowedBooks.add(book);
+            addNotification("You have borrowed: " + book.getTitle());
+        } else {
+            throw new IllegalStateException("Maximum books limit reached");
+        }
+    }
+    
+    public void returnBook(Book book) {
+        if (borrowedBooks.remove(book)) {
+            addNotification("You have returned: " + book.getTitle());
+        }
+    }
+    
+    public void addNotification(String message) {
+        notifications.add(message);
+    }
+    
+    public List<String> getNotifications() {
+        return notifications;
+    }
+    
+    public void clearNotifications() {
+        notifications.clear();
+    }
+}
+
+// Student User Class
+public class Student extends User {
+    private static final int MAX_BOOKS = 3;
+    private static final int DURATION_DAYS = 14;
+    
+    public Student(String id, String name, String email) {
+        super(id, name, email);
+    }
+    
+    @Override
+    public int getMaxBooksAllowed() {
+        return MAX_BOOKS;
+    }
+    
+    @Override
+    public int getBorrowDurationDays() {
+        return DURATION_DAYS;
+    }
+}
+
+// Teacher User Class
+public class Teacher extends User {
+    private static final int MAX_BOOKS = 10;
+    private static final int DURATION_DAYS = 30;
+    
+    public Teacher(String id, String name, String email) {
+        super(id, name, email);
+    }
+    
+    @Override
+    public int getMaxBooksAllowed() {
+        return MAX_BOOKS;
+    }
+    
+    @Override
+    public int getBorrowDurationDays() {
+        return DURATION_DAYS;
+    }
+}
+
+// 2. Book Management Subsystem
+
+// Book Class
+public class Book {
+    private String isbn;
+    private String title;
+    private String author;
+    private boolean isAvailable;
+    private User borrowedBy;
+    private java.util.Date dueDate;
+    
+    public Book(String isbn, String title, String author) {
+        this.isbn = isbn;
+        this.title = title;
+        this.author = author;
+        this.isAvailable = true;
+        this.borrowedBy = null;
+        this.dueDate = null;
+    }
+    
+    // Getters and Setters
+    public String getIsbn() { return isbn; }
+    public String getTitle() { return title; }
+    public String getAuthor() { return author; }
+    public boolean isAvailable() { return isAvailable; }
+    public User getBorrowedBy() { return borrowedBy; }
+    public java.util.Date getDueDate() { return dueDate; }
+    
+    public void borrowBook(User user, java.util.Date dueDate) {
+        if (isAvailable) {
+            this.isAvailable = false;
+            this.borrowedBy = user;
+            this.dueDate = dueDate;
+        } else {
+            throw new IllegalStateException("Book is not available");
+        }
+    }
+    
+    public void returnBook() {
+        this.isAvailable = true;
+        this.borrowedBy = null;
+        this.dueDate = null;
+    }
+    
+    public boolean isOverdue() {
+        if (dueDate == null) return false;
+        java.util.Date now = new java.util.Date();
+        return now.after(dueDate);
+    }
+    
+    @Override
+    public String toString() {
+        return String.format("Book[ISBN: %s, Title: %s, Author: %s, Available: %s]", 
+                            isbn, title, author, isAvailable);
+    }
+}
+
+// 3. Factory Pattern Implementation
+
+// UserFactory Interface
+public interface UserFactory {
+    User createUser(String id, String name, String email);
+}
+
+// StudentFactory Class
+public class StudentFactory implements UserFactory {
+    @Override
+    public User createUser(String id, String name, String email) {
+        return new Student(id, name, email);
+    }
+}
+
+// TeacherFactory Class
+public class TeacherFactory implements UserFactory {
+    @Override
+    public User createUser(String id, String name, String email) {
+        return new Teacher(id, name, email);
+    }
+}
+
+// 4. Borrowing Transaction Subsystem
+
+// BorrowTransaction Class
+public class BorrowTransaction {
+    private String transactionId;
+    private User user;
+    private Book book;
+    private java.util.Date borrowDate;
+    private java.util.Date dueDate;
+    private java.util.Date returnDate;
+    private boolean isReturned;
+    
+    public BorrowTransaction(String transactionId, User user, Book book, 
+                            java.util.Date borrowDate, java.util.Date dueDate) {
+        this.transactionId = transactionId;
+        this.user = user;
+        this.book = book;
+        this.borrowDate = borrowDate;
+        this.dueDate = dueDate;
+        this.isReturned = false;
+        this.returnDate = null;
+    }
+    
+    public void markReturned() {
+        this.isReturned = true;
+        this.returnDate = new java.util.Date();
+    }
+    
+    public boolean isOverdue() {
+        if (isReturned) return false;
+        java.util.Date now = new java.util.Date();
+        return now.after(dueDate);
+    }
+    
+    // Getters
+    public String getTransactionId() { return transactionId; }
+    public User getUser() { return user; }
+    public Book getBook() { return book; }
+    public java.util.Date getDueDate() { return dueDate; }
+    public boolean isReturned() { return isReturned; }
+    
+    public long getDaysOverdue() {
+        if (!isOverdue()) return 0;
+        java.util.Date now = new java.util.Date();
+        long diffInMillies = now.getTime() - dueDate.getTime();
+        return diffInMillies / (24 * 60 * 60 * 1000);
+    }
+}
+
+// 5. Observer Pattern Implementation
+
+// Observer Interface
+interface Observer {
+    void update(String message);
+}
+
+// Observable Interface
+interface Observable {
+    void addObserver(Observer observer);
+    void removeObserver(Observer observer);
+    void notifyObservers(String message);
+}
+
+// NotificationService (Observer Pattern)
+class NotificationService implements Observable {
+    private List<Observer> observers;
+    
+    public NotificationService() {
+        this.observers = new ArrayList<>();
+    }
+    
+    @Override
+    public void addObserver(Observer observer) {
+        observers.add(observer);
+    }
+    
+    @Override
+    public void removeObserver(Observer observer) {
+        observers.remove(observer);
+    }
+    
+    @Override
+    public void notifyObservers(String message) {
+        for (Observer observer : observers) {
+            observer.update(message);
+        }
+    }
+    
+    public void notifyUser(User user, String message) {
+        user.addNotification(message);
+        notifyObservers("User " + user.getName() + " notified: " + message);
+    }
+}
+
+// UserNotificationAdapter (adapting User to Observer interface)
+class UserNotificationAdapter implements Observer {
+    private User user;
+    
+    public UserNotificationAdapter(User user) {
+        this.user = user;
+    }
+    
+    @Override
+    public void update(String message) {
+        user.addNotification(message);
+    }
+}
+
+// 6. Main LibrarySystem (Singleton Pattern)
+
+// LibrarySystem Class
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class LibrarySystem {
+    private static LibrarySystem instance;
+    
+    private Map<String, User> users;
+    private Map<String, Book> books;
+    private List<BorrowTransaction> transactions;
+    private NotificationService notificationService;
+    private AtomicInteger transactionCounter;
+    
+    // Private constructor for Singleton
+    private LibrarySystem() {
+        users = new HashMap<>();
+        books = new HashMap<>();
+        transactions = new ArrayList<>();
+        notificationService = new NotificationService();
+        transactionCounter = new AtomicInteger(1);
+    }
+    
+    // Singleton getInstance method
+    public static synchronized LibrarySystem getInstance() {
+        if (instance == null) {
+            instance = new LibrarySystem();
+        }
+        return instance;
+    }
+    
+    // User Management
+    public void addUser(User user) {
+        if (users.containsKey(user.getId())) {
+            throw new IllegalArgumentException("User already exists");
+        }
+        users.put(user.getId(), user);
+        
+        // Register user for notifications
+        notificationService.addObserver(new UserNotificationAdapter(user));
+        System.out.println("User added: " + user.getName());
+    }
+    
+    public User getUser(String userId) {
+        User user = users.get(userId);
+        if (user == null) {
+            throw new IllegalArgumentException("User not found");
+        }
+        return user;
+    }
+    
+    public List<User> getAllUsers() {
+        return new ArrayList<>(users.values());
+    }
+    
+    // Book Management
+    public void addBook(Book book) {
+        if (books.containsKey(book.getIsbn())) {
+            throw new IllegalArgumentException("Book already exists");
+        }
+        books.put(book.getIsbn(), book);
+        System.out.println("Book added: " + book.getTitle());
+    }
+    
+    public Book getBook(String isbn) {
+        Book book = books.get(isbn);
+        if (book == null) {
+            throw new IllegalArgumentException("Book not found");
+        }
+        return book;
+    }
+    
+    public List<Book> getAllBooks() {
+        return new ArrayList<>(books.values());
+    }
+    
+    public List<Book> getAvailableBooks() {
+        List<Book> available = new ArrayList<>();
+        for (Book book : books.values()) {
+            if (book.isAvailable()) {
+                available.add(book);
+            }
+        }
+        return available;
+    }
+    
+    // Borrowing System
+    public void borrowBook(String userId, String isbn) {
+        User user = getUser(userId);
+        Book book = getBook(isbn);
+        
+        if (!book.isAvailable()) {
+            throw new IllegalStateException("Book is not available");
+        }
+        
+        if (user.getBorrowedBooks().size() >= user.getMaxBooksAllowed()) {
+            throw new IllegalStateException("User has reached maximum book limit");
+        }
+        
+        // Calculate due date
+        Calendar calendar = Calendar.getInstance();
+        calendar.add(Calendar.DAY_OF_YEAR, user.getBorrowDurationDays());
+        Date dueDate = calendar.getTime();
+        
+        // Create transaction
+        String transactionId = "TXN" + transactionCounter.getAndIncrement();
+        BorrowTransaction transaction = new BorrowTransaction(
+            transactionId, user, book, new Date(), dueDate
+        );
+        
+        // Update book and user
+        book.borrowBook(user, dueDate);
+        user.borrowBook(book);
+        transactions.add(transaction);
+        
+        System.out.println("Book borrowed: " + book.getTitle() + " by " + user.getName());
+        System.out.println("Due date: " + dueDate);
+    }
+    
+    public void returnBook(String userId, String isbn) {
+        User user = getUser(userId);
+        Book book = getBook(isbn);
+        
+        if (book.isAvailable()) {
+            throw new IllegalStateException("Book is not already borrowed");
+        }
+        
+        if (!book.getBorrowedBy().getId().equals(userId)) {
+            throw new IllegalStateException("Book was not borrowed by this user");
+        }
+        
+        // Find and update transaction
+        for (BorrowTransaction transaction : transactions) {
+            if (transaction.getBook().getIsbn().equals(isbn) && 
+                !transaction.isReturned() &&
+                transaction.getUser().getId().equals(userId)) {
+                transaction.markReturned();
+                break;
+            }
+        }
+        
+        // Update book and user
+        book.returnBook();
+        user.returnBook(book);
+        
+        System.out.println("Book returned: " + book.getTitle() + " by " + user.getName());
+    }
+    
+    public List<BorrowTransaction> getUserTransactions(String userId) {
+        List<BorrowTransaction> userTransactions = new ArrayList<>();
+        for (BorrowTransaction transaction : transactions) {
+            if (transaction.getUser().getId().equals(userId)) {
+                userTransactions.add(transaction);
+            }
+        }
+        return userTransactions;
+    }
+    
+    public List<BorrowTransaction> getOverdueTransactions() {
+        List<BorrowTransaction> overdue = new ArrayList<>();
+        for (BorrowTransaction transaction : transactions) {
+            if (!transaction.isReturned() && transaction.isOverdue()) {
+                overdue.add(transaction);
+            }
+        }
+        return overdue;
+    }
+    
+    // Notification System
+    public void checkOverdueBooks() {
+        List<BorrowTransaction> overdueTransactions = getOverdueTransactions();
+        
+        if (overdueTransactions.isEmpty()) {
+            System.out.println("No overdue books found.");
+            return;
+        }
+        
+        for (BorrowTransaction transaction : overdueTransactions) {
+            User user = transaction.getUser();
+            Book book = transaction.getBook();
+            long daysOverdue = transaction.getDaysOverdue();
+            
+            String message = String.format(
+                "REMINDER: Book '%s' is %d days overdue. Please return it immediately.",
+                book.getTitle(), daysOverdue
+            );
+            
+            notificationService.notifyUser(user, message);
+        }
+    }
+    
+    public void viewUserBorrowedBooks(String userId) {
+        User user = getUser(userId);
+        List<Book> borrowedBooks = user.getBorrowedBooks();
+        
+        if (borrowedBooks.isEmpty()) {
+            System.out.println(user.getName() + " has no borrowed books.");
+        } else {
+            System.out.println(user.getName() + "'s borrowed books:");
+            for (Book book : borrowedBooks) {
+                System.out.println("  - " + book.getTitle() + " (Due: " + book.getDueDate() + ")");
+            }
+        }
+    }
+    
+    public void displaySystemStatus() {
+        System.out.println("\n=== Library System Status ===");
+        System.out.println("Total Users: " + users.size());
+        System.out.println("Total Books: " + books.size());
+        System.out.println("Available Books: " + getAvailableBooks().size());
+        System.out.println("Active Transactions: " + transactions.stream()
+            .filter(t -> !t.isReturned()).count());
+        System.out.println("Overdue Transactions: " + getOverdueTransactions().size());
+        System.out.println("=============================\n");
+    }
+}
+
+// 7. Main Application Class
+
+public class LibraryManagementSystem {
+    public static void main(String[] args) {
+        // Get Singleton instance
+        LibrarySystem library = LibrarySystem.getInstance();
+        
+        // Create factories
+        UserFactory studentFactory = new StudentFactory();
+        UserFactory teacherFactory = new TeacherFactory();
+        
+        // Add users using Factory Pattern
+        User student1 = studentFactory.createUser("S001", "Alice Johnson", "alice@university.edu");
+        User student2 = studentFactory.createUser("S002", "Bob Smith", "bob@university.edu");
+        User teacher1 = teacherFactory.createUser("T001", "Dr. Carol Williams", "carol@university.edu");
+        
+        library.addUser(student1);
+        library.addUser(student2);
+        library.addUser(teacher1);
+        
+        // Add books
+        Book book1 = new Book("978-0132350884", "Clean Code", "Robert Martin");
+        Book book2 = new Book("978-0201633610", "Design Patterns", "Erich Gamma");
+        Book book3 = new Book("978-0131103627", "The C Programming Language", "Brian Kernighan");
+        Book book4 = new Book("978-1491950357", "Python Crash Course", "Eric Matthes");
+        
+        library.addBook(book1);
+        library.addBook(book2);
+        library.addBook(book3);
+        library.addBook(book4);
+        
+        // Display initial status
+        library.displaySystemStatus();
+        
+        // Borrow books
+        System.out.println("\n=== Borrowing Books ===");
+        library.borrowBook("S001", "978-0132350884");  // Alice borrows Clean Code
+        library.borrowBook("S002", "978-0201633610");  // Bob borrows Design Patterns
+        library.borrowBook("T001", "978-0131103627");  // Dr. Williams borrows C Programming
+        
+        // View borrowed books
+        System.out.println("\n=== Viewing Borrowed Books ===");
+        library.viewUserBorrowedBooks("S001");
+        library.viewUserBorrowedBooks("T001");
+        
+        // Display status after borrowing
+        library.displaySystemStatus();
+        
+        // Check for overdue books (simulate by creating a transaction with past date)
+        // In real scenario, you'd have a scheduled job for this
+        System.out.println("\n=== Checking Overdue Books ===");
+        library.checkOverdueBooks();
+        
+        // Return a book
+        System.out.println("\n=== Returning Books ===");
+        library.returnBook("S001", "978-0132350884");
+        
+        // Display final status
+        library.displaySystemStatus();
+        
+        // Show notifications for a user
+        System.out.println("\n=== User Notifications ===");
+        for (String notification : student1.getNotifications()) {
+            System.out.println("Alice's Notification: " + notification);
+        }
+        
+        // Try to borrow beyond limit
+        System.out.println("\n=== Testing Limits ===");
+        try {
+            library.borrowBook("S001", "978-1491950357");  // Should work (Alice has 0 books now)
+            library.borrowBook("S001", "978-0131103627");  // Second book
+            library.borrowBook("S001", "978-0201633610");  // Third book
+            library.borrowBook("S001", "978-0132350884");  // This should fail (max 3 books)
+        } catch (IllegalStateException e) {
+            System.out.println("Expected error: " + e.getMessage());
+        }
+    }
+}
